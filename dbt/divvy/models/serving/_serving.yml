@@ -11,6 +11,23 @@ models:
           - accepted_values:
               values: ['rack_or_corral', 'chronic_or_inactive', 'repeat_stockout', 'normal']
 
+  - name: srv_backfill_check
+    description: Trip-based reconstruction of station bike counts vs. the live feed, with hourly residuals.
+    columns:
+      - name: station_id
+        tests: [not_null]
+
+  - name: srv_forecast_features
+    description: One row per station-hour with features known at the end of the hour and next-hour stockout targets (null for the latest hour).
+    columns:
+      - name: station_id
+        tests: [not_null]
+      - name: target_empty
+        tests:
+          - accepted_values:
+              values: [0, 1]
+              quote: false
+
   - name: srv_station_hour
     description: One row per station per UTC hour, with minutes empty, full, and in service, joined to time, weather, and station.
     columns:
