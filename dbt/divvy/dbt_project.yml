@@ -33,6 +33,10 @@ models:
     marts:
       +materialized: table
       +schema: marts
+      +grants:
+        select: ['DIVVY_READER']
     serving:                    # new
       +materialized: table
       +schema: serving
+      +grants:
+        select: ['DIVVY_READER']
