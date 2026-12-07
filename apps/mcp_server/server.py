@@ -34,9 +34,23 @@ def _clean(v):
 
 
 def _run(sql: str, params: Optional[dict] = None, limit: int = 200) -> list[dict]:
-    with _connection().cursor(snowflake.connector.DictCursor) as cur:
-        cur.execute(sql, params or {})
-        rows = cur.fetchmany(limit)
+    global _conn
+    for attempt in range(2):
+        try:
+            with _connection().cursor(snowflake.connector.DictCursor) as cur:
+                cur.execute(sql, params or {})
+                rows = cur.fetchmany(limit)
+            break
+        except snowflake.connector.errors.DatabaseError:
+            # Snowflake sessions expire after a few hours idle ("Master token can never be
+            # renewed"). Drop the stale connection and log in again once before giving up.
+            if attempt:
+                raise
+            try:
+                _conn.close()
+            except Exception:
+                pass
+            _conn = None
     return [{k.lower(): _clean(v) for k, v in r.items()} for r in rows]
 
 
