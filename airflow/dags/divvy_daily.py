@@ -1,6 +1,8 @@
-"""Daily Divvy pipeline: weather refresh, raw freshness check, prod dbt build, quality checks."""
+"""Daily Divvy pipeline: weather refresh, raw freshness check, prod dbt build,
+quality checks, and the live next-hour stockout forecast."""
 import json
 import os
+import sys
 from datetime import timedelta
 
 import pendulum
@@ -13,6 +15,7 @@ except ImportError:  # Airflow 2
 SNOWFLAKE_CONN = "snowflake_divvy"
 BUCKET = os.environ.get("DIVVY_BUCKET", "divvy-raw-srv")
 DBT_PROJECT = os.environ.get("DIVVY_DBT_PROJECT", "DIVVY.APP.DIVVY_DBT")
+INCLUDE_DIR = "/usr/local/airflow/include"
 
 
 def _sf():
@@ -22,7 +25,7 @@ def _sf():
 
 @dag(
     dag_id="divvy_daily",
-    description="Refresh weather, check raw freshness, build dbt prod, run quality checks",
+    description="Refresh weather, check raw freshness, build dbt prod, run quality checks, score the forecast",
     schedule="0 13 * * *",                       # 13:00 UTC = 7 AM Chicago
     start_date=pendulum.datetime(2026, 12, 1, tz="UTC"),
     catchup=False,
@@ -121,11 +124,45 @@ def divvy_daily():
             raise ValueError("Quality checks failed: " + "; ".join(problems))
         return checks
 
+    @task(execution_timeout=timedelta(minutes=30))
+    def score_forecast() -> dict:
+        """Retrain the forecast on all labeled hours and write the next-hour forecast
+        to DIVVY.ML.STOCKOUT_FORECAST_LATEST (read by the dashboard and the MCP server)."""
+        from snowflake.connector.pandas_tools import write_pandas
+
+        if INCLUDE_DIR not in sys.path:
+            sys.path.append(INCLUDE_DIR)
+        from divvy_forecast import score_latest
+
+        conn = _sf().get_conn()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM DIVVY.PROD_SERVING.SRV_FORECAST_FEATURES")
+            features = cur.fetch_pandas_all()
+            print(f"Loaded {len(features):,} feature rows")
+
+            out = score_latest(features)
+            ok, _, nrows, _ = write_pandas(conn, out, "STOCKOUT_FORECAST_LATEST",
+                                           database="DIVVY", schema="ML",
+                                           auto_create_table=True, overwrite=True,
+                                           quote_identifiers=False, use_logical_type=True)
+        finally:
+            conn.close()
+
+        summary = {"rows_written": nrows, "write_ok": ok,
+                   "forecast_for_utc": str(out["TARGET_HOUR_UTC"].max()),
+                   "top_station_p_empty": round(float(out["P_EMPTY"].max()), 3)}
+        print(json.dumps(summary, indent=2))
+        if not ok:
+            raise ValueError("write_pandas reported failure")
+        return summary
+
     blob = refresh_weather()
     loaded = load_weather(blob)
     fresh = check_raw_freshness()
     build = dbt_build_prod()
-    [loaded, fresh] >> build >> quality_checks()
+    checks = quality_checks()
+    [loaded, fresh] >> build >> checks >> score_forecast()
 
 
 divvy_daily()
