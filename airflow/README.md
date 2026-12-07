@@ -1,45 +1,91 @@
-Overview
-========
+# Airflow: Daily Pipeline Orchestration
 
-Welcome to Astronomer! This project was generated after you ran 'astro dev init' using the Astronomer CLI. This readme describes the contents of the project, as well as how to run Apache Airflow on your local machine.
+This folder holds the Airflow project that runs the Divvy pipeline's **daily maintenance**: it refreshes the weather, checks that live station data is arriving, rebuilds the warehouse with dbt, and checks the results.
 
-Project Contents
-================
+It's an [Astro CLI](https://www.astronomer.io/docs/astro/cli/overview) project, so it runs Airflow in Docker.
 
-Your Astro project contains the following files and folders:
+## What the DAG does
 
-- dags: This folder contains the Python files for your Airflow DAGs. By default, this directory includes one example DAG:
-    - `example_astronauts`: This DAG shows a simple ETL pipeline example that queries the list of astronauts currently in space from the Open Notify API and prints a statement for each astronaut. The DAG uses the TaskFlow API to define tasks in Python, and dynamic task mapping to dynamically print a statement for each astronaut. For more on how this DAG works, see our [Getting started tutorial](https://www.astronomer.io/docs/learn/get-started-with-airflow).
-- Dockerfile: This file contains a versioned Astro Runtime Docker image that provides a differentiated Airflow experience. If you want to execute other commands or overrides at runtime, specify them here.
-- include: This folder contains any additional files that you want to include as part of your project. It is empty by default.
-- packages.txt: Install OS-level packages needed for your project by adding them to this file. It is empty by default.
-- requirements.txt: Install Python packages needed for your project by adding them to this file. It is empty by default.
-- plugins: Add custom or community plugins for your project to this file. It is empty by default.
-- airflow_settings.yaml: Use this local-only file to specify Airflow Connections, Variables, and Pools instead of entering them in the Airflow UI as you develop DAGs in this project.
+**DAG:** `divvy_daily` ([`dags/divvy_daily.py`](dags/divvy_daily.py))
+**Schedule:** daily at **13:00 UTC (7 AM Chicago)**. Catchup is off, and only one run is allowed at a time.
 
-Deploy Your Project Locally
-===========================
+```
+refresh_weather ──► load_weather ──┐
+                                   ├──► dbt_build_prod ──► quality_checks
+check_raw_freshness ───────────────┘
+```
 
-Start Airflow on your local machine by running 'astro dev start'.
+| Task | What it does | Fails when |
+|---|---|---|
+| `refresh_weather` | Downloads Chicago hourly weather from the Open-Meteo archive (about 5 days behind real time) and uploads it to `gs://divvy-raw-srv/historical/weather/` as `weather_live_thru_YYYYMMDD.json` | Open-Meteo is unreachable or returns no data, or the upload is denied |
+| `load_weather` | `COPY INTO DIVVY.RAW.WEATHER_RAW` from the Snowflake stage over the bucket. Files already loaded are skipped, so reruns are safe | Snowflake can't read the stage |
+| `check_raw_freshness` | Checks how far behind the live station data in `DIVVY.RAW.STATION_STATUS_RAW` is | Data is **more than 2 hours** behind: the poller (Cloud Scheduler and Cloud Function) or the hourly Snowflake load task has stopped |
+| `dbt_build_prod` | `EXECUTE DBT PROJECT DIVVY.APP.DIVVY_DBT ARGS = 'build --target prod'`, which runs every model and every test | Any model or test fails |
+| `quality_checks` | Final checks on prod outputs: station-hour data under 3 hours old, weather under 8 days old, at least 1,500 stations, and a non-empty stockout fact table | Any check fails |
 
-This command will spin up five Docker containers on your machine, each for a different Airflow component:
+The build waits for **both** the weather load and the freshness check, so dbt never builds on stale or missing data. Each task retries once, after 5 minutes.
 
-- Postgres: Airflow's Metadata Database
-- Scheduler: The Airflow component responsible for monitoring and triggering tasks
-- DAG Processor: The Airflow component responsible for parsing DAGs
-- API Server: The Airflow component responsible for serving the Airflow UI and API
-- Triggerer: The Airflow component responsible for triggering deferred tasks
+## Where it fits in the pipeline
 
-When all five containers are ready the command will open the browser to the Airflow UI at http://localhost:8080/. You should also be able to access your Postgres Database at 'localhost:5432/postgres' with username 'postgres' and password 'postgres'.
+| Part | Runs on | Schedule |
+|---|---|---|
+| Live poller (Cloud Scheduler + Cloud Function) → GCS | Google Cloud | Every minute |
+| Raw loads (Snowflake tasks) | Snowflake | Hourly and daily |
+| **This DAG:** weather, dbt build, checks | **Airflow in Docker on a laptop** | **Daily, while Airflow is running** |
+| Forecast scoring (notebook) | Snowflake notebook | Manual, before using the dashboard |
 
-Note: If you already have either of the above ports allocated, you can either [stop your existing Docker containers or change the port](https://www.astronomer.io/docs/astro/cli/troubleshoot-locally#ports-are-not-available-for-my-local-airflow-webserver).
+**Ingestion doesn't depend on Airflow.** If Airflow isn't running, live data keeps collecting in the cloud, and the next run's full build catches up. In production, this DAG would move to a hosted service such as Astronomer or Cloud Composer, with only the connection settings changing.
 
-Deploy Your Project to Astronomer
-=================================
+## How it connects
 
-If you have an Astronomer account, pushing code to a Deployment on Astronomer is simple. For deploying instructions, refer to Astronomer documentation: https://www.astronomer.io/docs/astro/deploy-code/
+| To | How | Credentials |
+|---|---|---|
+| **Snowflake** | Airflow connection `snowflake_divvy` | Service user `DIVVY_AIRFLOW_SVC` with the `DIVVY_ENGINEER` role, using **key-pair login** (`authenticator: SNOWFLAKE_JWT`). No password |
+| **Google Cloud Storage** | `google-cloud-storage` client | **Application Default Credentials** from the laptop's `gcloud` login, mounted read-only into the containers. No service-account key file |
+| **Open-Meteo** | Plain HTTPS | None. Free public API |
 
-Contact
-=======
+## Files
 
-The Astronomer CLI is maintained with love by the Astronomer team. To report a bug or suggest a change, reach out to our support.
+| File | Purpose |
+|---|---|
+| `dags/divvy_daily.py` | The DAG |
+| `Dockerfile` | Pins the Astro Runtime (Airflow) version |
+| `requirements.txt` | Python packages for the tasks |
+| `docker-compose.override.yml` | Mounts `~/.config/gcloud` into the containers for Google credentials |
+| `.env.example` | Template for `.env`: the Snowflake connection, credential path, bucket, and dbt project name |
+| `.gitignore` | Keeps `.env` and `include/keys/` out of Git |
+
+**Not in the repo, on purpose:** `.env` (real settings) and `include/keys/airflow_rsa_key.p8` (the Snowflake private key).
+
+## Running it
+
+Full setup, including creating the Snowflake service user and deploying the dbt project, is in **`AIRFLOW_RUNBOOK.md`**. In short:
+
+**Prerequisites:**
+- Docker Desktop and the Astro CLI (`brew install astro`)
+- the dbt project deployed in Snowflake as `DIVVY.APP.DIVVY_DBT` and **owned by `DIVVY_ENGINEER`**
+- the service user `DIVVY_AIRFLOW_SVC` created with your public key
+- `gcloud auth application-default login` run **on the laptop**, not in Cloud Shell
+
+```bash
+cd airflow
+cp .env.example .env                     # then fill in the real account identifier
+mkdir -p include/keys
+cp ~/.divvy-airflow/airflow_rsa_key.p8 include/keys/
+astro dev start                          # UI at http://localhost:8080
+```
+
+In the UI, unpause **`divvy_daily`** and click **Trigger**. All five tasks should turn green, which takes about 5–10 minutes, mostly the dbt build. To stop it, run `astro dev stop`.
+
+## Notes and lessons learned
+
+- **Snowflake connector 5.x needs `"authenticator": "SNOWFLAKE_JWT"`** in the connection's extra settings for key-pair login. Without it, the connector rejects the key with a "basic authenticator" error.
+- **The dbt project object must be owned by `DIVVY_ENGINEER`.** A project deployed under `ACCOUNTADMIN` is invisible to the service user ("does not exist or not authorized"). Deploy and redeploy with the team role.
+- **The deployed dbt project is a snapshot.** After changing a model in the Workspace, redeploy it, or this DAG keeps running the old version.
+- **Only one `EXECUTE DBT PROJECT` can run at a time** on the same project object. That's why `max_active_runs=1`, and why you shouldn't run a Workspace Build at the same moment.
+- **Open-Meteo can't be reached from Cloud Shell**, which is why the weather download runs here, on a laptop, instead of in Google Cloud.
+- **Run a full build, not a partial one,** whenever new raw data has arrived. A partial `--select` build skips the dimension tables and breaks relationship tests. That's why this DAG always runs a full `build`.
+
+## Evidence
+
+Screenshots of successful runs, task logs, and the graph view are in [`../docs/screenshots/airflow/`](../docs/screenshots/airflow/).
