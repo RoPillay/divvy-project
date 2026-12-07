@@ -1,0 +1,10 @@
+services:
+  scheduler:
+    volumes:
+      - ${HOME}/.config/gcloud:/usr/local/airflow/gcloud:ro
+  dag-processor:
+    volumes:
+      - ${HOME}/.config/gcloud:/usr/local/airflow/gcloud:ro
+  triggerer:
+    volumes:
+      - ${HOME}/.config/gcloud:/usr/local/airflow/gcloud:ro
