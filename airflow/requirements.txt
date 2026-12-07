@@ -1,3 +1,6 @@
 apache-airflow-providers-snowflake
 google-cloud-storage
 requests
+scikit-learn
+pandas
+snowflake-connector-python[pandas]
