@@ -42,3 +42,11 @@ models:
     columns:
       - name: l_stop_id
         tests: [unique, not_null]
+
+  - name: stg_station_information_snapshots
+    description: One row per station per day it appeared in the station_information feed.
+    columns:
+      - name: station_id
+        tests: [not_null]
+      - name: snapshot_at
+        tests: [not_null]

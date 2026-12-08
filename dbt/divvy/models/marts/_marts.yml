@@ -1,6 +1,23 @@
 version: 2
 
 models:
+  - name: dim_station_history
+    description: >
+      SCD Type 2 station dimension. One row per version of each station; a new version starts
+      when name, short name, location, capacity, or region changes. valid_to is exclusive and
+      null for the current version.
+    columns:
+      - name: station_version_key
+        tests: [unique, not_null]
+      - name: station_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_station')
+              field: station_id
+      - name: valid_from
+        tests: [not_null]
+
   - name: dim_station
     description: One row per Divvy station, with capacity, rack flag, and nearest L station.
     columns:
