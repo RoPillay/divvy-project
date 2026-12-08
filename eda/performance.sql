@@ -20,11 +20,3 @@ SELECT operator_type,
        operator_statistics:pruning:partitions_total::INT   AS partitions_total
 FROM TABLE(GET_QUERY_OPERATOR_STATS(LAST_QUERY_ID(-1)))
 WHERE operator_type = 'TableScan';
-
-
-SELECT DATE(start_time) AS day_, ROUND(SUM(credits_used), 2) AS credits
-FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
-WHERE warehouse_name = 'DIVVY_WH' AND start_time >= DATEADD('day', -14, CURRENT_TIMESTAMP())
-GROUP BY 1 ORDER BY 1;
-
--
