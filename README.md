@@ -109,7 +109,7 @@ divvy-project/
 ├── .gitignore
 ├── ingestion/            env.sh, setup.sh, upload*.sh, connectsnowflaketogcp.sh, poller/
 ├── snowflake/
-│   ├── setup/            01_…sql to 13_…sql
+│   ├── setup/            01_…sql to 11_…sql
 │   ├── analysis/         findings.sql, eda.sql, reconciliation.sql, performance.sql
 │   └── queries/          README.md, q1–q8
 ├── dbt/divvy/            dbt_project.yml, profiles.yml, models/, tests/, macros/
