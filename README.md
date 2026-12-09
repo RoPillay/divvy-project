@@ -105,33 +105,24 @@ Dev and prod each have their own copy of every schema.
 
 ```
 divvy-project/
-├── README.md                     ← you are here
-├── HANDOFF.md                    project context and decisions, for teammates
-├── ingestion/
-│   ├── env.sh                    shared settings (project, bucket, feed URLs)
-│   ├── poller/                   Cloud Function source (main.py, requirements.txt)
-│   ├── *.sh                      batch uploads: trips, weather, CTA stops
-│   └── POLLER_RUNBOOK.md
+├── README.md
+├── .gitignore
+├── ingestion/            env.sh, setup.sh, upload*.sh, connectsnowflaketogcp.sh, poller/
 ├── snowflake/
-│   ├── setup/                    warehouse, roles, integration, stage, tables, tasks, service users
-│   ├── analysis/                 findings.sql, eda.sql, reconciliation.sql
-│   ├── queries/                  eight standalone showcase queries (see below)
-│   └── SNOWFLAKE_RUNBOOK.md
-├── dbt/
-│   ├── divvy/                    dbt project: models/, tests/, dbt_project.yml, profiles.yml
-│   └── *_RUNBOOK.md              dbt, findings, forecast and backfill, SCD2
-├── notebooks/
-│   └── stockout_forecast.ipynb   model training, evaluation, live scoring
-├── airflow/                      Astro project: dags/divvy_daily.py, Dockerfile, requirements.txt
-│   └── README.md
+│   ├── setup/            01_…sql to 13_…sql
+│   ├── analysis/         findings.sql, eda.sql, reconciliation.sql, performance.sql
+│   └── queries/          README.md, q1–q8
+├── dbt/divvy/            dbt_project.yml, profiles.yml, models/, tests/, macros/
+├── notebooks/            stockout_forecast.ipynb
+├── airflow/              README.md, Dockerfile, requirements.txt, .env.example, .gitignore,
+│                         docker-compose.override.yml, dags/, include/divvy_forecast.py
 ├── apps/
-│   ├── dashboard/                streamlit_app.py
-│   └── mcp_server/               server.py, test_tools.py, config example
+│   ├── dashboard/        streamlit_app.py
+│   └── mcp_server/       server.py, requirements.txt, README.md
 └── docs/
     ├── Divvy_Stockouts_Final_Deck.pptx
-    ├── slides/                   slide images (PNG and SVG)
-    ├── screenshots/              Airflow, dashboard, MCP, dbt, GCP
-    └── results/                  exported query results (CSV)
+    ├── slides/           PNG slide images used by the README
+    └── screenshots/      Airflow, dashboard, MCP, dbt, GCP
 ```
 
 **Never committed:** `.env` files, private keys (`*.p8`), `target/` and `logs/` from dbt, and any data files.
