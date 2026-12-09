@@ -51,7 +51,7 @@ The build waits for **both** the weather load and the freshness check, so dbt ne
 | `dags/divvy_daily.py` | The DAG |
 | `Dockerfile` | Pins the Astro Runtime (Airflow) version |
 | `requirements.txt` | Python packages for the tasks |
-| `docker-compose.override.yml` | Mounts `~/.config/gcloud` into the containers for Google credentials |
+| `docker-compose.override.yml` | Mounts `~/.config/gcloud` into the containers for Google credentials. Used only for a laptop |
 | `.env.example` | Template for `.env`: the Snowflake connection, credential path, bucket, and dbt project name |
 | `.gitignore` | Keeps `.env` and `include/keys/` out of Git |
 
