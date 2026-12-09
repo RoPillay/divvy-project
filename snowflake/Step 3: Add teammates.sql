@@ -1,9 +1,9 @@
 USE ROLE ACCOUNTADMIN;
 
 CREATE USER IF NOT EXISTS varunn5
-  PASSWORD = 'TempPassword'
+  PASSWORD = '<set-privately>'
   MUST_CHANGE_PASSWORD = TRUE
-  EMAIL = 'varunn5@uchicago.edu'
+  EMAIL = 'set-email'
   DEFAULT_ROLE = DIVVY_ENGINEER
   DEFAULT_WAREHOUSE = DIVVY_WH;
 
