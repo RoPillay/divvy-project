@@ -14,7 +14,6 @@ gcloud services enable cloudfunctions.googleapis.com run.googleapis.com \
 
 gcloud services list --enabled
 
-source setup.sh
 echo $PROJECT_ID $BUCKET
 
 gcloud projects add-iam-policy-binding $PROJECT_ID \
