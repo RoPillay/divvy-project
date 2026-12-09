@@ -32,7 +32,7 @@ A cloud-native data pipeline that captures Chicago's Divvy bike-share station fe
 | Are crews reaching them? | Rarely. **9.5%** of 651 detected truck moves ended a stockout, a median 30–60 minutes after it began. At the 14 stations that ran empty most often, **0 of 3,493** empty stockouts ended with a detected drop-off. |
 | Can we warn crews? | Yes. Flagging the model's **top 25 stations each hour catches 43% of new stockouts an hour ahead**, more than twice each station's usual pattern (19%), and 29% with three hours of warning. Probabilities are well calibrated. |
 
-The full deck is in [`docs/slides/Divvy_Stockouts_Final_Deck.pdf`](docs/Divvy_Stockouts_Final_Deck.pdf), and every slide image is in [`docs/slides/`](docs/slides/).
+The full deck is in [`docs/slides/Divvy_Stockouts_Final_Deck.pdf`](docs/slides/Divvy_Stockouts_Final_Deck.pdf), and every slide image is in [`docs/slides/`](docs/slides/).
 
 ---
 
