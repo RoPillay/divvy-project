@@ -26,7 +26,7 @@ def _sf():
 @dag(
     dag_id="divvy_daily",
     description="Refresh weather, check raw freshness, build dbt prod, run quality checks, score the forecast",
-    schedule="20 13 * * *",                       # 13:20 UTC = 7:20 AM Chicago
+    schedule="10 13 * * *",                       # 13:10 UTC = 7:10 AM Chicago
     start_date=pendulum.datetime(2026, 12, 1, tz="UTC"),
     catchup=False,
     max_active_runs=1,                           # never overlap dbt runs
