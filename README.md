@@ -30,7 +30,7 @@ A cloud-native data pipeline that captures Chicago's Divvy bike-share station fe
 | Where and when? | **490 repeat-stockout stations** (41% of docked stations) hold **66% of all empty time**, concentrated at busy Loop and River North stations by the L and at Hyde Park stations near campus. A daily tide: near the L, stations fill by mid-morning (about 6% of the time full at 9–10 AM) and empty from evening into the night (9–11%); stations farther out do the opposite. |
 | What drives it? | Time of day and location, not weather. Rain slightly *lowers* stockouts (4.8% vs. 5.1% of time empty), and weather added nothing to the forecast. |
 | Are crews reaching them? | Rarely. **9.5%** of 651 detected truck moves ended a stockout, a median 30–60 minutes after it began. At the 14 stations that ran empty most often, **0 of 3,493** empty stockouts ended with a detected drop-off. |
-| Can we warn crews? | Yes. Flagging the model's **top 25 stations each hour catches 43% of new stockouts an hour ahead**, more than twice each station's usual pattern (19%), and 29% with three hours of warning. Probabilities are well calibrated. |
+| Can we warn crews? | Yes. Flagging the model's **top 25 stations each hour catches 43% of the next hour's new stockouts**, more than twice each station's usual pattern (19%), and 29% with three hours of warning. Probabilities are well calibrated. |
 
 The full deck is in [`docs/slides/Divvy_Stockouts_Final_Deck.pdf`](docs/slides/Divvy_Stockouts_Final_Deck.pdf), and the diagrams used in this README are in [`docs/slides/`](docs/slides/).
 
