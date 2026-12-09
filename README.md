@@ -83,7 +83,7 @@ Dev and prod each have their own copy of every schema.
 
 ### Data Model
 
-![Data model](docs/slides/01_data_model_star_schema.png)
+![Data model](docs/slides/data_model_star_schema.png)
 
 | Table | Grain | Answers |
 |---|---|---|
