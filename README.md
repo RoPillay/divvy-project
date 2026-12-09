@@ -21,7 +21,7 @@ A cloud-native data pipeline that captures Chicago's Divvy bike-share station fe
 1. Where and when do stations run empty or full?
 2. What drives it: time of day, the L, or weather?
 3. Are crews reaching the stations that run out?
-4. Can we warn crews an hour before a stockout?
+4. Can we tell crews which stations will run out next?
 
 ## Results at a Glance
 
