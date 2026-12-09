@@ -101,28 +101,36 @@ Dev and prod each have their own copy of every schema.
 
 ## Repository Layout
 
-> Adjust these paths if your local layout differs.
 
 ```
 divvy-project/
 ├── README.md
-├── .gitignore
-├── ingestion/            env.sh, setup.sh, upload*.sh, connectsnowflaketogcp.sh, poller/
+├── ingestion/                    Google Cloud: the live poller and one-time historical uploads
+│   ├── env.sh                    shared settings: project, region, bucket, service accounts, feed URLs
+│   ├── setup.sh                  enables the Google Cloud APIs
+│   ├── poller/                   Cloud Function source (main.py, requirements.txt)
+│   ├── connectsnowflaketogcp.sh  lets Snowflake's service account read the bucket
+│   ├── uploaddivvytriphistory.sh trip history, Apr 2020 onward → gs://…/historical/divvy_trips/
+│   ├── uploadweatherhistory.sh   Open-Meteo hourly weather, 2020 onward → gs://…/historical/weather/
+│   └── uploadcta.sh              CTA GTFS stops.txt → gs://…/historical/cta_gtfs/
 ├── snowflake/
-│   ├── setup/            01_…sql to 11_…sql
-│   ├── analysis/         findings.sql, eda.sql, reconciliation.sql, performance.sql
-│   └── queries/          README.md, q1–q8
-├── dbt/divvy/            dbt_project.yml, profiles.yml, models/, tests/, macros/
-├── notebooks/            stockout_forecast.ipynb
-├── airflow/              README.md, Dockerfile, requirements.txt, .env.example, .gitignore,
-│                         docker-compose.override.yml, dags/, include/divvy_forecast.py
+│   ├── setup/                    run in order: 01 → 12 (warehouse, roles, integration, stage, raw tables, load tasks, service users)
+│   ├── analysis/                 findings, EDA, reconciliation, performance, backfill, and SCD2 checks
+│   └── queries/                  eight standalone showcase queries, each with a header (see its README)
+├── dbt/divvy/                    the dbt project: staging → intermediate → marts → serving, plus tests
+├── notebooks/
+│   └── stockout_forecast.ipynb   forecast training and evaluation (daily scoring runs in Airflow)
+├── airflow/                      Astro CLI project for the daily DAG (see airflow/README.md)
+│   ├── dags/divvy_daily.py
+│   ├── include/divvy_forecast.py scoring logic used by the score_forecast task
+│   ├── .env.example              connection settings template (copy to .env)
+│   └── docker-compose.override.yml.laptop   only for running Airflow on a laptop
 ├── apps/
-│   ├── dashboard/        streamlit_app.py
-│   └── mcp_server/       server.py, requirements.txt, README.md
+│   ├── dashboard/streamlit_app.py   Streamlit in Snowflake dashboard
+│   └── mcp_server/               MCP server for Claude Desktop (see its README)
 └── docs/
-    ├── Divvy_Stockouts_Final_Deck.pptx
-    ├── slides/           PNG slide images used by the README
-    └── screenshots/      Airflow, dashboard, MCP, dbt, GCP
+    ├── slides/                   the final deck (PDF) and the diagrams used in this README
+    └── screenshots/              evidence that each part runs (Airflow, VM, dashboard, MCP, dbt)
 ```
 
 **Never committed:** `.env` files, private keys (`*.p8`), `target/` and `logs/` from dbt, and any data files.
