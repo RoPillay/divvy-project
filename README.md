@@ -130,6 +130,7 @@ divvy-project/
 ---
 
 ## Running It
+Run source ingestion/env.sh before the uploads
 
 The live parts need access to the team's Google Cloud project and Snowflake account. Each step has a detailed runbook; this is the order.
 
