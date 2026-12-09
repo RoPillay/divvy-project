@@ -53,14 +53,19 @@ if st.button("🔄 Refresh data"):
     st.rerun()
 
 fresh = q(f"""
-    SELECT (SELECT MAX(hour_utc) FROM {HOURLY})  AS last_station_hour,
-           (SELECT MAX(scored_at) FROM {FORECAST}) AS forecast_made,
-           (SELECT MAX(CONVERT_TIMEZONE('UTC', 'America/Chicago', target_hour_utc)) FROM {FORECAST}) AS forecast_for_chicago
+    SELECT (SELECT MAX(CONVERT_TIMEZONE('UTC', 'America/Chicago', hour_utc)) FROM {HOURLY})            AS data_through,
+           (SELECT MAX(CONVERT_TIMEZONE('UTC', 'America/Chicago', scored_at)) FROM {FORECAST})          AS made_at,
+           (SELECT MAX(CONVERT_TIMEZONE('UTC', 'America/Chicago', target_hour_utc)) FROM {FORECAST})    AS window_start
 """)
+ws = pd.Timestamp(fresh["WINDOW_START"][0]); we = ws + pd.Timedelta(hours=1)
+made = pd.Timestamp(fresh["MADE_AT"][0])
+fmt = lambda t: t.strftime("%I:%M %p").lstrip("0")
 c1, c2, c3 = st.columns(3)
-c1.metric("Station data through (UTC)", str(fresh["LAST_STATION_HOUR"][0])[:16])
-c2.metric("Forecast made (UTC)", str(fresh["FORECAST_MADE"][0])[:16])
-c3.metric("Forecast is for (Chicago)", str(fresh["FORECAST_FOR_CHICAGO"][0])[:16])
+c1.metric("Station data through (Chicago)", pd.Timestamp(fresh["DATA_THROUGH"][0]).strftime("%b %d, ") + fmt(pd.Timestamp(fresh["DATA_THROUGH"][0])))
+c2.metric("Forecast made (Chicago)", made.strftime("%b %d, ") + fmt(made))
+c3.metric("Forecast window (Chicago)", f"{fmt(ws)} – {fmt(we)}")
+st.caption("The forecast covers the hour after the latest complete hour of data. New station data loads at :05 past each hour, "
+           "so the forecast window can start shortly before the forecast is made.")
 
 types = q(f"""
     SELECT station_type, COUNT(*) AS stations
