@@ -5,7 +5,7 @@ A cloud-native data pipeline that captures Chicago's Divvy bike-share station fe
 **Team:** Sona Shah · Rohan Pillay · Varun Nair Rajeev · Rajeev Vishwamitra
 **Course:** ADSP Cloud-Native Data Engineering, University of Chicago, Autumn 2026
 
-![Architecture](docs/slides/02_pipeline_architecture.png)
+![Architecture](docs/slides/pipeline_architecture.png)
 
 ---
 
@@ -21,7 +21,7 @@ A cloud-native data pipeline that captures Chicago's Divvy bike-share station fe
 1. Where and when do stations run empty or full?
 2. What drives it: time of day, the L, or weather?
 3. Are crews reaching the stations that run out?
-4. Can we warn crews an hour before a stockout?
+4. Can we tell crews which stations will run out next?
 
 ## Results at a Glance
 
@@ -30,9 +30,9 @@ A cloud-native data pipeline that captures Chicago's Divvy bike-share station fe
 | Where and when? | **490 repeat-stockout stations** (41% of docked stations) hold **66% of all empty time**, concentrated at busy Loop and River North stations by the L and at Hyde Park stations near campus. A daily tide: near the L, stations fill by mid-morning (about 6% of the time full at 9–10 AM) and empty from evening into the night (9–11%); stations farther out do the opposite. |
 | What drives it? | Time of day and location, not weather. Rain slightly *lowers* stockouts (4.8% vs. 5.1% of time empty), and weather added nothing to the forecast. |
 | Are crews reaching them? | Rarely. **9.5%** of 651 detected truck moves ended a stockout, a median 30–60 minutes after it began. At the 14 stations that ran empty most often, **0 of 3,493** empty stockouts ended with a detected drop-off. |
-| Can we warn crews? | Yes. Flagging the model's **top 25 stations each hour catches 43% of new stockouts an hour ahead**, more than twice each station's usual pattern (19%), and 29% with three hours of warning. Probabilities are well calibrated. |
+| Can we warn crews? | Yes. Flagging the model's **top 25 stations each hour catches 43% of the next hour's new stockouts**, more than twice each station's usual pattern (19%), and 29% with a three-hour horizon. Probabilities are well calibrated. |
 
-The full deck is in [`docs/Divvy_Stockouts_Final_Deck.pptx`](docs/Divvy_Stockouts_Final_Deck.pptx), and every slide image is in [`docs/slides/`](docs/slides/).
+The full deck is in [`docs/slides/Divvy_Stockouts_Final_Deck.pdf`](docs/slides/Divvy_Stockouts_Final_Deck.pdf), and the diagrams used in this README are in [`docs/slides/`](docs/slides/).
 
 ---
 
@@ -83,7 +83,7 @@ Dev and prod each have their own copy of every schema.
 
 ### Data Model
 
-![Data model](docs/slides/01_data_model_star_schema.png)
+![Data model](docs/slides/data_model_star_schema.png)
 
 | Table | Grain | Answers |
 |---|---|---|
@@ -101,58 +101,221 @@ Dev and prod each have their own copy of every schema.
 
 ## Repository Layout
 
-> Adjust these paths if your local layout differs.
 
 ```
 divvy-project/
-├── README.md                     ← you are here
-├── HANDOFF.md                    project context and decisions, for teammates
-├── ingestion/
-│   ├── env.sh                    shared settings (project, bucket, feed URLs)
+├── README.md
+├── ingestion/                    Google Cloud: the live poller and one-time historical uploads
+│   ├── env.sh                    shared settings: project, region, bucket, service accounts, feed URLs
+│   ├── setup.sh                  enables the Google Cloud APIs
 │   ├── poller/                   Cloud Function source (main.py, requirements.txt)
-│   ├── *.sh                      batch uploads: trips, weather, CTA stops
-│   └── POLLER_RUNBOOK.md
+│   ├── connectsnowflaketogcp.sh  lets Snowflake's service account read the bucket
+│   ├── uploaddivvytriphistory.sh trip history, Apr 2020 onward → gs://…/historical/divvy_trips/
+│   ├── uploadweatherhistory.sh   Open-Meteo hourly weather, 2020 onward → gs://…/historical/weather/
+│   └── uploadcta.sh              CTA GTFS stops.txt → gs://…/historical/cta_gtfs/
 ├── snowflake/
-│   ├── setup/                    warehouse, roles, integration, stage, tables, tasks, service users
-│   ├── analysis/                 findings.sql, eda.sql, reconciliation.sql
-│   ├── queries/                  eight standalone showcase queries (see below)
-│   └── SNOWFLAKE_RUNBOOK.md
-├── dbt/
-│   ├── divvy/                    dbt project: models/, tests/, dbt_project.yml, profiles.yml
-│   └── *_RUNBOOK.md              dbt, findings, forecast and backfill, SCD2
+│   ├── setup/                    run in order: 01 → 12 (warehouse, roles, integration, stage, raw tables, load tasks, service users)
+│   ├── analysis/                 findings, EDA, reconciliation, performance, backfill, and SCD2 checks
+│   └── queries/                  eight standalone showcase queries, each with a header (see its README)
+├── dbt/divvy/                    the dbt project: staging → intermediate → marts → serving, plus tests
 ├── notebooks/
-│   └── stockout_forecast.ipynb   model training, evaluation, live scoring
-├── airflow/                      Astro project: dags/divvy_daily.py, Dockerfile, requirements.txt
-│   └── README.md
+│   └── stockout_forecast.ipynb   forecast training and evaluation (daily scoring runs in Airflow)
+├── airflow/                      Astro CLI project for the daily DAG (see airflow/README.md)
+│   ├── dags/divvy_daily.py
+│   ├── include/divvy_forecast.py scoring logic used by the score_forecast task
+│   ├── .env.example              connection settings template (copy to .env)
+│   └── docker-compose.override.yml.laptop   only for running Airflow on a laptop
 ├── apps/
-│   ├── dashboard/                streamlit_app.py
-│   └── mcp_server/               server.py, test_tools.py, config example
+│   ├── dashboard/streamlit_app.py   Streamlit in Snowflake dashboard
+│   └── mcp_server/               MCP server for Claude Desktop (see its README)
 └── docs/
-    ├── Divvy_Stockouts_Final_Deck.pptx
-    ├── slides/                   slide images (PNG and SVG)
-    ├── screenshots/              Airflow, dashboard, MCP, dbt, GCP
-    └── results/                  exported query results (CSV)
+    ├── slides/                   the final deck (PDF) and the diagrams used in this README
+    └── screenshots/              evidence that each part runs (Airflow, VM, dashboard, MCP, dbt)
 ```
 
 **Never committed:** `.env` files, private keys (`*.p8`), `target/` and `logs/` from dbt, and any data files.
 
 ---
-
 ## Running It
 
-The live parts need access to the team's Google Cloud project and Snowflake account. Each step has a detailed runbook; this is the order.
+These steps build the whole pipeline from an empty Google Cloud project and Snowflake account. Running the live parts needs access to both; graders can see each part working in [`docs/screenshots/`](docs/screenshots/) and the recording.
 
-| Step | What | Runbook |
-|---|---|---|
-| 1 | **Ingestion:** create the bucket, deploy the Cloud Function, schedule it every minute and daily, and upload historical trips, weather, and CTA stops | `ingestion/POLLER_RUNBOOK.md` |
-| 2 | **Snowflake:** warehouse, roles, resource monitor, storage integration, stage, file formats, raw tables, hourly load tasks | `snowflake/SNOWFLAKE_RUNBOOK.md` |
-| 3 | **dbt:** connect the repo to a Snowflake Workspace, run a full **Build** on `dev`, then `prod`, then deploy the project as `DIVVY.APP.DIVVY_DBT` **as `DIVVY_ENGINEER`** | `dbt/DBT_RUNBOOK.md`, `dbt/SCD2_STATION_HISTORY_RUNBOOK.md` |
-| 4 | **Findings and EDA:** run the analysis SQL against prod | `dbt/FINDINGS_RUNBOOK.md`, `snowflake/analysis/` |
-| 5 | **Forecast:** build `srv_forecast_features`, then run the notebook to train, evaluate, and score | `dbt/FORECAST_AND_BACKFILL_RUNBOOK.md` |
-| 6 | **Airflow:** create the service user, deploy the Astro project to a Compute Engine VM, trigger `divvy_daily` | `airflow/README.md`, `AIRFLOW_RUNBOOK.md`, `AIRFLOW_CLOUD_VM_RUNBOOK.md` |
-| 7 | **Dashboard and MCP:** deploy the Streamlit app to `DIVVY.APP`; connect the MCP server to Claude Desktop | `DASHBOARD_AND_MCP_RUNBOOK.md` |
+**Prerequisites**
+- A Google Cloud project with billing, and the `gcloud` CLI (Cloud Shell works for steps 1–3)
+- A Snowflake account **on Google Cloud, `us-central1`** (same region as the bucket), with `ACCOUNTADMIN` for setup
+- For Airflow: a Compute Engine VM (step 6), or a laptop with Docker Desktop and the [Astro CLI](https://www.astronomer.io/docs/astro/cli/overview)
+- For the MCP server: Python 3.10+ and Claude Desktop
 
-**Quick check that everything is current:**
+### 1. Configure the shared settings
+
+Edit `ingestion/env.sh` with your project ID, region, bucket name, and the repo path, then load it in every new terminal:
+
+```bash
+source ingestion/env.sh
+echo $PROJECT_ID $REGION $BUCKET     # all three should print
+```
+
+The feed URLs point to Divvy's GBFS 1.1 feeds (`gbfs.lyft.com/gbfs/1.1/chi/es/…`). The `/es/` path is the Spanish-language feed; station counts don't depend on language.
+
+### 2. Start collecting live data (Google Cloud)
+
+Enable the APIs (`ingestion/setup.sh`), create the bucket, and deploy the poller. The poller's service account can **only create** files, so it can never overwrite or delete collected data.
+
+```bash
+gcloud config set project $PROJECT_ID
+gcloud services enable cloudfunctions.googleapis.com run.googleapis.com cloudbuild.googleapis.com \
+  cloudscheduler.googleapis.com artifactregistry.googleapis.com storage.googleapis.com
+
+# Bucket: private, one permission model for the whole bucket
+gcloud storage buckets create gs://$BUCKET --location=$REGION \
+  --uniform-bucket-level-access --public-access-prevention
+
+# Poller identity: may add files, nothing else
+gcloud iam service-accounts create divvy-poller-sa --display-name="Divvy poller"
+gcloud storage buckets add-iam-policy-binding gs://$BUCKET \
+  --member="serviceAccount:$POLLER_SA" --role="roles/storage.objectCreator"
+
+# Deploy the Cloud Function (not public)
+cd ingestion/poller
+gcloud functions deploy divvy-poller --gen2 --region=$REGION --runtime=python312 \
+  --source=. --entry-point=poll --trigger-http --no-allow-unauthenticated \
+  --service-account=$POLLER_SA \
+  --set-env-vars=BUCKET=$BUCKET,STATUS_URL=$STATUS_URL,INFO_URL=$INFO_URL
+export FUNCTION_URL=$(gcloud functions describe divvy-poller --region=$REGION --format="value(serviceConfig.uri)")
+cd ../..
+
+# Scheduler identity, allowed to call the function
+gcloud iam service-accounts create divvy-scheduler-sa
+gcloud functions add-invoker-policy-binding divvy-poller --region=$REGION \
+  --member="serviceAccount:$SCHED_SA"
+
+# Every minute: station status. Daily at 4 AM Chicago: station information
+gcloud scheduler jobs create http divvy-status-every-minute --location=$REGION \
+  --schedule="* * * * *" --uri="${FUNCTION_URL}?feed=station_status" \
+  --http-method=GET --oidc-service-account-email=$SCHED_SA
+gcloud scheduler jobs create http divvy-info-daily --location=$REGION \
+  --schedule="0 4 * * *" --time-zone="America/Chicago" \
+  --uri="${FUNCTION_URL}?feed=station_information" \
+  --http-method=GET --oidc-service-account-email=$SCHED_SA
+```
+
+**Check:** after a few minutes, files appear under `station_status/dt=YYYY-MM-DD/`. A full day has about 1,440.
+
+```bash
+gcloud storage ls gs://$BUCKET/station_status/dt=$(date -u +%Y-%m-%d)/ | wc -l
+gcloud functions logs read divvy-poller --region=$REGION --limit=20
+```
+
+### 3. Upload the historical data (one time)
+
+```bash
+bash ingestion/uploaddivvytriphistory.sh   # ~80 monthly files, Apr 2020 → last month (run in Cloud Shell or Linux: uses GNU date)
+bash ingestion/uploadcta.sh                # CTA stops.txt
+bash ingestion/uploadweatherhistory.sh     # Open-Meteo, 2020 → ~6 days ago
+```
+
+**Open-Meteo times out from Cloud Shell**, so run the weather script on a laptop or VM, with `gcloud` signed in. On macOS, replace `date -u -d "-6 days"` with `date -u -v-6d`. After setup, the Airflow DAG refreshes the weather every day.
+
+### 4. Set up Snowflake
+
+Run the files in `snowflake/setup/` **in order**, in a Snowsight SQL worksheet. Each file says which role it needs at the top.
+
+| File | What it creates |
+|---|---|
+| `01_warehouse_db_role.sql` | `DIVVY_WH` (X-Small, 60 s auto-suspend), the `DIVVY` database, and the `DIVVY_ENGINEER` team role |
+| `02_resource_monitor.sql` | A monthly credit cap on the warehouse |
+| `03_users.sql` | Teammate logins (set passwords privately) |
+| `04_storage_integration.sql` | The GCS integration. **Then** copy `STORAGE_GCP_SERVICE_ACCOUNT` from its `DESC` output and grant it read access to the bucket: `export SNOWFLAKE_SA=<that account>; bash ingestion/connectsnowflaketogcp.sh` |
+| `05_schemas_stage_formats.sql` | `RAW`, `APP`, `ML` schemas, the stage over the bucket, and file formats |
+| `06_raw_tables_first_load.sql` | Raw tables for the live feeds, and the first `COPY INTO` |
+| `07_check_data.sql` | Row counts and a look at the loaded JSON |
+| `08_load_tasks.sql` | Tasks that load new files hourly (status, at :05) and daily (station information). `COPY INTO` skips files already loaded, so loads are safe to rerun |
+| `09_trips_raw.sql`, `09_weather_raw.sql`, `09_cta_stops_raw.sql` | Raw tables and loads for the historical sources |
+| `10_git_integration.sql` | Connects Snowflake to this GitHub repo, for the dbt Workspace |
+| `11_service_users.sql` | `DIVVY_AIRFLOW_SVC` (key-pair login, team role) for Airflow |
+| `12_mcp_reader.sql` | A read-only role and `DIVVY_MCP_SVC` for the MCP server |
+
+> **Create everything as `DIVVY_ENGINEER`** unless the file says otherwise. Objects owned by `ACCOUNTADMIN` are invisible to the team role, and to Airflow, the dashboard, and the MCP server.
+
+### 5. Build the warehouse with dbt
+
+1. In Snowsight, create a **Workspace from this Git repository** (it uses the integration from file 10), and open `dbt/divvy/`.
+2. With role `DIVVY_ENGINEER`, select Profile **`dev`** and run **Build**. Then select **`prod`** and run **Build**. `profiles.yml` has `account: 'not needed'` because dbt Projects on Snowflake use your Snowsight session.
+3. **Deploy the project** (Connect → Deploy dbt project) as **`DIVVY.APP.DIVVY_DBT`**, still as `DIVVY_ENGINEER`. Airflow runs this deployed copy, so **redeploy after any model change**.
+
+Use a **full Build** (no `--select`) whenever new raw data has arrived. A partial build skips the dimension tables and fails the relationship tests.
+
+### 6. Schedule the pipeline with Airflow
+
+The DAG (`airflow/dags/divvy_daily.py`) runs every day at **13:10 UTC (7:10 AM Chicago)**, after the hourly raw load:
+
+```
+refresh_weather ──► load_weather ──┐
+                                   ├──► dbt_build_prod ──► quality_checks ──► score_forecast
+check_raw_freshness ───────────────┘
+```
+
+It fails if live data is more than 2 hours behind, if any dbt test fails, or if the outputs don't pass the quality checks. `score_forecast` retrains the model and writes `DIVVY.ML.STOCKOUT_FORECAST_LATEST`, which the dashboard and the MCP server read.
+
+**On a Compute Engine VM** (how this project runs it):
+
+```bash
+export ZONE=us-central1-a VM=divvy-airflow-vm
+export VM_SA=divvy-airflow-vm-sa@${PROJECT_ID}.iam.gserviceaccount.com
+
+# The VM's identity: may write (and overwrite) objects in the bucket, for the weather refresh
+gcloud iam service-accounts create divvy-airflow-vm-sa --display-name="Divvy Airflow VM"
+gcloud storage buckets add-iam-policy-binding gs://$BUCKET \
+  --member="serviceAccount:$VM_SA" --role="roles/storage.objectUser"
+
+gcloud compute instances create $VM --zone=$ZONE --machine-type=e2-standard-2 \
+  --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud --boot-disk-size=30GB \
+  --service-account=$VM_SA --scopes=cloud-platform
+
+# Install Docker and the Astro CLI on the VM
+gcloud compute ssh $VM --zone=$ZONE --command='curl -fsSL https://get.docker.com | sudo sh &&
+  sudo usermod -aG docker $USER && curl -sSL install.astronomer.io | sudo bash -s'
+```
+
+Then, on your machine:
+1. **Generate a key pair** for the Airflow service user, and put the public key in `snowflake/setup/11_service_users.sql` (run it as `ACCOUNTADMIN`):
+   ```bash
+   openssl genrsa 2048 | openssl pkcs8 -topk8 -inform PEM -out airflow_rsa_key.p8 -nocrypt
+   openssl rsa -in airflow_rsa_key.p8 -pubout | grep -v "PUBLIC KEY" | tr -d '\n'; echo
+   ```
+2. **Create `airflow/.env`** from `.env.example`: fill in the account identifier (`ORGNAME-ACCOUNTNAME`), the project ID, and `DIVVY_DBT_PROJECT=DIVVY.APP.DIVVY_DBT`. **On the VM, delete the `GOOGLE_APPLICATION_CREDENTIALS` line**, since the VM's own service account is used instead.
+3. **Copy the project and key to the VM, and start Airflow:**
+   ```bash
+   gcloud compute scp --recurse --zone=$ZONE airflow $VM:~/divvy-airflow
+   gcloud compute ssh $VM --zone=$ZONE --command='mkdir -p ~/divvy-airflow/include/keys'
+   gcloud compute scp --zone=$ZONE airflow_rsa_key.p8 $VM:~/divvy-airflow/include/keys/
+   gcloud compute ssh $VM --zone=$ZONE --command='cd ~/divvy-airflow &&
+     sudo chown 50000:0 include/keys/airflow_rsa_key.p8 && sudo chmod 600 include/keys/airflow_rsa_key.p8 &&
+     astro dev start --no-browser'
+   ```
+   Airflow's containers run as user 50000, which is why the key is handed to that user.
+4. **Open the UI** through an SSH tunnel, then go to http://localhost:8080, unpause **`divvy_daily`**, and click **Trigger**:
+   ```bash
+   gcloud compute ssh $VM --zone=$ZONE -- -N -L 8080:localhost:8080
+   ```
+
+**On a laptop instead:** rename `docker-compose.override.yml.laptop` to `docker-compose.override.yml` (it mounts your `gcloud` credentials into the containers), run `gcloud auth application-default login`, keep the `GOOGLE_APPLICATION_CREDENTIALS` line in `.env`, and run `astro dev start`. Run only one Airflow at a time, since two would start overlapping dbt builds.
+
+### 7. Evaluate the forecast (optional)
+
+`notebooks/stockout_forecast.ipynb` trains and evaluates the model on the last 7 days of data, split by time, against two baselines. Open it in a Snowsight Workspace on Container Runtime (compute pool `SYSTEM_COMPUTE_POOL_CPU`), with the session role set to `DIVVY_ENGINEER`, and run the cells in order. It writes `DIVVY.ML.FORECAST_RESULTS` and `DIVVY.ML.STOCKOUT_FORECAST_EVAL`. **Suspend the notebook service from the Workspace when you're done**, since it bills while it runs.
+
+### 8. Open the dashboard
+
+As `DIVVY_ENGINEER`, create a Streamlit app in Snowsight in **`DIVVY.APP`** with warehouse `DIVVY_WH`, paste in `apps/dashboard/streamlit_app.py`, and **Deploy**. Teammates with the role can open it, and **Share** grants access to others with Snowflake logins.
+
+To run it locally instead: `pip install streamlit "snowflake-snowpark-python[pandas]" altair pydeck`, add a `.streamlit/secrets.toml` with a `[connections.snowflake]` section (your account, user, `authenticator = "externalbrowser"`, role, warehouse, and database), and run `streamlit run apps/dashboard/streamlit_app.py`.
+
+### 9. Ask Claude through the MCP server
+
+See [`apps/mcp_server/README.md`](apps/mcp_server/README.md).
+
+### 10. Check that everything is current
 
 ```sql
 USE ROLE DIVVY_ENGINEER;
@@ -162,17 +325,22 @@ SELECT (SELECT MAX(hour_utc)  FROM DIVVY.PROD_SERVING.SRV_STATION_HOUR)  AS stat
        (SELECT MAX(hour_utc)  FROM DIVVY.PROD_MARTS.DIM_WEATHER)         AS weather_through;
 ```
 
-### The Daily DAG
+Station data should be within an hour or two of now, the forecast from this morning, and the weather about five days back.
 
-`airflow/dags/divvy_daily.py` runs at **13:20 UTC (7:20 AM Chicago)**, after the hourly raw load:
+### Shutting it down
 
+```bash
+gcloud scheduler jobs pause divvy-status-every-minute --location=$REGION
+gcloud scheduler jobs pause divvy-info-daily --location=$REGION
+gcloud compute instances stop divvy-airflow-vm --zone=us-central1-a
 ```
-refresh_weather ──► load_weather ──┐
-                                   ├──► dbt_build_prod ──► quality_checks ──► score_forecast
-check_raw_freshness ───────────────┘
-```
 
-It fails if live data is more than 2 hours behind, if any dbt test fails, or if the outputs don't pass the quality checks. Only one run is allowed at a time.
+```sql
+ALTER TASK DIVVY.RAW.LOAD_STATION_STATUS_HOURLY SUSPEND;
+ALTER TASK DIVVY.RAW.LOAD_STATION_INFORMATION_DAILY SUSPEND;
+ALTER USER DIVVY_AIRFLOW_SVC SET DISABLED = TRUE;
+ALTER USER DIVVY_MCP_SVC SET DISABLED = TRUE;
+```
 
 ---
 
@@ -227,7 +395,7 @@ A gradient-boosted classifier (scikit-learn `HistGradientBoostingClassifier`) pr
 
 - **Evaluation:** trained on the earlier weeks and tested on the last 7 days, split by time.
 - **Baselines:** persistence ("empty now means empty next hour") and each station's usual pattern for that hour.
-- **New stockouts** (stations not yet empty): PR-AUC 0.32 vs. a 1.2% base rate. A 25-station list catches 43% an hour ahead, 32% two hours ahead, and 29% three hours ahead.
+- **New stockouts** (stations not yet empty): PR-AUC 0.32 vs. a 1.2% base rate. A 25-station list catches 43% of the next hour's new stockouts, 32% with a two-hour horizon, and 29% with three hours.
 - **All stations:** PR-AUC 0.91 for empty and 0.88 for full. Predictions are calibrated to within about 3 points across the range.
 - Weather added nothing at any lead time.
 

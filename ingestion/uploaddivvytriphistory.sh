@@ -1,4 +1,3 @@
-source ~/CNDE/Divvy/divvy-project/ingestion/env.sh
 mkdir -p /tmp/divvy_trips && cd /tmp/divvy_trips
 
 d=2020-04-01

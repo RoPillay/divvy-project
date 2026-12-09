@@ -14,14 +14,7 @@ gcloud services enable cloudfunctions.googleapis.com run.googleapis.com \
 
 gcloud services list --enabled
 
-source setup.sh
 echo $PROJECT_ID $BUCKET
 
 gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="user:rpillay@uchicago.edu" --role="roles/editor"
-
-gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="user:rvishwamitra@uchicago.edu" --role="roles/editor"
-
-gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="user:varunn5@uchicago.edu" --role="roles/editor"
+  --member="user:<email>" --role="roles/editor"
