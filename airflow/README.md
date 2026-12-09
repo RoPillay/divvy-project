@@ -32,7 +32,7 @@ The build waits for **both** the weather load and the freshness check, so dbt ne
 |---|---|---|
 | Live poller (Cloud Scheduler + Cloud Function) → GCS | Google Cloud | Every minute |
 | Raw loads (Snowflake tasks) | Snowflake | Hourly at :05, and daily |
-| **This DAG:** weather, dbt build, checks, forecast | **Airflow on the Compute Engine VM** | **Daily, 13:20 UTC** |
+| **This DAG:** weather, dbt build, checks, forecast | **Airflow on the Compute Engine VM** | **Daily, 13:10 UTC** |
 | Dashboard and MCP server | Streamlit in Snowflake; MCP server local, next to Claude Desktop | On demand. Both read the forecast this DAG writes |
 
 **Ingestion doesn't depend on Airflow.** If the VM is stopped, live data keeps collecting in the cloud, and the next run's full build catches up.
@@ -215,7 +215,7 @@ The containers don't restart on their own after the VM restarts. Run step 6 agai
 | Problem | Cause | Fix |
 |---|---|---|
 | `dbt_build_prod`: "does not exist or not authorized" | The dbt project was deployed as `ACCOUNTADMIN` | `GRANT OWNERSHIP ON DBT PROJECT DIVVY.APP.DIVVY_DBT TO ROLE DIVVY_ENGINEER COPY CURRENT GRANTS;` |
-| `dbt_build_prod`: another execution is running | A Workspace build or a second Airflow ran at the same time | Stop the other Airflow. Don't build in the Workspace around 7:20 AM Chicago |
+| `dbt_build_prod`: another execution is running | A Workspace build or a second Airflow ran at the same time | Stop the other Airflow. Don't build in the Workspace around 7:10 AM Chicago |
 | DAG runs old model logic | The deployed dbt project is a snapshot | Redeploy the project in the Workspace after any model change |
 | Snowflake: "Cannot specify basic authenticator together with private key" | Connector 5.x needs the authenticator set for key-pair login | Keep `"authenticator": "SNOWFLAKE_JWT"` in the connection's extra settings |
 | Key file: "Permission denied" | The containers run as user ID 50000 | `sudo chown 50000:0` on the key, then `chmod 600` |
