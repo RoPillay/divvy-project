@@ -1,0 +1,49 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.p8
+*.pem
+*.pub
+*.key
+rsa_key*
+**/include/keys/
+claude_desktop_config.json
+.streamlit/secrets.toml
+*credentials*.json
+*service-account*.json
+
+# --- dbt build output ---
+dbt/divvy/target/
+dbt/divvy/dbt_packages/
+dbt/divvy/logs/
+logs/
+*.log
+
+# --- Data files (the zip and repo hold no data) ---
+*.csv
+*.csv.gz
+*.zip
+*.parquet
+*.json.gz
+data/
+
+# Keep exported query results used as slide evidence, if added
+!docs/results/*.csv
+
+# --- Python ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# --- Airflow / Astro (local runtime files) ---
+airflow/airflow_settings.yaml
+airflow/.astro/
+airflow/docker-compose.override.yml
+
+# --- OS and editor ---
+.DS_Store
+.idea/
+.vscode/
