@@ -247,7 +247,7 @@ Use a **full Build** (no `--select`) whenever new raw data has arrived. A partia
 
 ### 6. Schedule the pipeline with Airflow
 
-The DAG (`airflow/dags/divvy_daily.py`) runs every day at **13:20 UTC (7:20 AM Chicago)**, after the hourly raw load:
+The DAG (`airflow/dags/divvy_daily.py`) runs every day at **13:10 UTC (7:10 AM Chicago)**, after the hourly raw load:
 
 ```
 refresh_weather ──► load_weather ──┐
