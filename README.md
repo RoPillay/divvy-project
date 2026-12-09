@@ -5,7 +5,7 @@ A cloud-native data pipeline that captures Chicago's Divvy bike-share station fe
 **Team:** Sona Shah · Rohan Pillay · Varun Nair Rajeev · Rajeev Vishwamitra
 **Course:** ADSP Cloud-Native Data Engineering, University of Chicago, Autumn 2026
 
-![Architecture](docs/slides/02_pipeline_architecture.png)
+![Architecture](docs/slides/pipeline_architecture.png)
 
 ---
 
