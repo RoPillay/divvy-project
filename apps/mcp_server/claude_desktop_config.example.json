@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "divvy-stockouts": {
+      "command": "/ABSOLUTE/PATH/TO/divvy-project/apps/mcp_server/.venv/bin/python",
+      "args": ["/ABSOLUTE/PATH/TO/divvy-project/apps/mcp_server/server.py"],
+      "env": {
+        "SNOWFLAKE_ACCOUNT": "ORGNAME-ACCOUNTNAME",
+        "SNOWFLAKE_USER": "DIVVY_MCP_SVC",
+        "SNOWFLAKE_PRIVATE_KEY_FILE": "/ABSOLUTE/PATH/TO/rsa_key.p8",
+        "SNOWFLAKE_ROLE": "DIVVY_READER",
+        "SNOWFLAKE_WAREHOUSE": "DIVVY_WH"
+      }
+    }
+  }
+}
