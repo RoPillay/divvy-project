@@ -53,6 +53,7 @@ The full deck is in [`docs/slides/Divvy_Stockouts_Final_Deck.pdf`](docs/slides/D
 - Open-Meteo data is licensed under [CC BY 4.0](https://open-meteo.com/en/license); free for non-commercial use, with attribution.
 - CTA GTFS data is provided under the [CTA developer terms of use](https://www.transitchicago.com/developers/terms/).
 
+The data isn't included in this repo or the zip. Every source above is public: the Running It section shows how to collect and load it.
 ---
 
 ## Architecture
