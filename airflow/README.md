@@ -7,7 +7,7 @@ It's an [Astro CLI](https://www.astronomer.io/docs/astro/cli/overview) project, 
 ## What the DAG does
 
 **DAG:** `divvy_daily` ([`dags/divvy_daily.py`](dags/divvy_daily.py))
-**Schedule:** daily at **13:00 UTC (7 AM Chicago)**. Catchup is off, and only one run is allowed at a time.
+**Schedule:** daily at **13:20 UTC (7:20 AM Chicago)**. Catchup is off, and only one run is allowed at a time.
 
 ```
 refresh_weather ──► load_weather ──┐
